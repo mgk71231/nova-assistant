@@ -55,11 +55,13 @@ def get(url):
     return ""
 
 
-def youtube(q):
+def youtube(q, only=False):
     """-> 목록. 못 만들면 진짜 유튜브 검색 화면을 열고 None"""
     url = "https://www.youtube.com/results?search_query=" + urllib.parse.quote(q.strip())
     page = get(url)
     found = parse_youtube(page)
+    if only:
+        return found
     body.close_yt()                                    # 겹쳐 있던 유튜브 창 치우기
     if found:
         return found

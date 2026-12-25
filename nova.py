@@ -5,7 +5,7 @@ if sys.version_info < (3, 8):
     sys.exit(input("파이썬이 너무 오래됐어요. python.org 에서 새로 설치해 주세요. 엔터를 누르면 닫혀요"))
 import json, queue, re, secrets, socketserver, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import body, extra, info, live as talk, mind, plus
+import body, extra, info, live as talk, mind, plus, web
 from base import HERE, VERSION, WIN, Oops, conf, fetch, note, public_conf, save_conf, store, warm
 
 TOKEN = secrets.token_urlsafe(24)
@@ -168,7 +168,13 @@ class H(BaseHTTPRequestHandler):
                 return self.out(200, {"say": mind.done_todo(str(d.get("id") or ""))})
             if p == "/api/watch" and re.fullmatch(r"[\w-]{11}", str(d.get("id"))):
                 note("embed blocked", d["id"], d.get("code"))
-                body.nova_window("https://www.youtube.com/watch?v=" + d["id"])
+                if web.tab():
+                    web.play_id(d["id"])
+                else:
+                    body.nova_window("https://www.youtube.com/watch?v=" + d["id"])
+                return self.out(200, {})
+            if p == "/api/duck":
+                web.duck(d.get("on") is True)
                 return self.out(200, {})
             if p == "/api/shortcut":
                 return self.out(200, {"say": body.shortcut(HERE / "NOVA.bat", HERE / "nova.ico")})
@@ -208,6 +214,7 @@ def main():
         return input("엔터를 누르면 닫혀요")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     extra.boot()
+    threading.Thread(target=web.keeper, daemon=True).start()
     if WIN:
         threading.Thread(target=body.load_apps, daemon=True).start()
         threading.Thread(target=body.hotkey, args=(lambda: live.update(calls=live["calls"] + 1),), daemon=True).start()

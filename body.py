@@ -70,11 +70,12 @@ def find_chrome():
 
 def nova_window(url, first=False):
     """노바 전용 크롬 창으로 연다 (평소 쓰는 크롬과 설정·로그인이 따로다)"""
+    import web
     chrome = find_chrome()
     if not chrome:
         webbrowser.open(url)
         return None
-    args = [chrome, "--app=" + url, "--user-data-dir=" + str(DATA / "chrome"), "--start-maximized", "--no-first-run", "--no-default-browser-check"]
+    args = [chrome, "--app=" + url, "--user-data-dir=" + str(DATA / "chrome"), "--start-maximized", "--no-first-run", "--no-default-browser-check", f"--remote-debugging-port={web.port()}"]
     if first:
         args += ["--autoplay-policy=no-user-gesture-required", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
                  "--disable-background-timer-throttling", "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling"]

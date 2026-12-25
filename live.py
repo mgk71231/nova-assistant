@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """실시간 대화: 구글 Live API와 소리를 바로 주고받는다. 키는 이 파일 밖(화면·기록)으로 나가지 않는다"""
-import base64, json, os, queue, socket, ssl, struct, threading, time, urllib.parse
+import base64, queue, threading, time, urllib.parse
 import mind
 from base import Oops, conf, note
+from web import WS as Socket, Closed
 
 HOST = "generativelanguage.googleapis.com"
 PATH = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
@@ -11,85 +12,8 @@ VOICES = {"Achird": "다정한 남자", "Algieba": "부드러운 남자", "Umbri
 QUIET = 75                                             # 이만큼(초) 아무 말이 없으면 스스로 끝낸다
 
 
-class Closed(Exception):
-    def __init__(self, code=0, why=""):
-        super().__init__(f"{code} {why}")
-        self.code, self.why = code, why
-
-
-class WS:
-    """아주 작은 웹소켓 손님 (파이썬 기본 기능만)"""
-
-    def __init__(self, key, host=HOST, port=443, tls=True):
-        s = socket.create_connection((host, port), 8)
-        try:
-            if tls:
-                s = ssl.create_default_context().wrap_socket(s, server_hostname=host)
-            k = base64.b64encode(os.urandom(16)).decode()
-            s.sendall((f"GET {PATH}?key={urllib.parse.quote(key)} HTTP/1.1\r\nHost: {host}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-                       f"Sec-WebSocket-Key: {k}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
-            self.f = s.makefile("rb")
-            line = self.f.readline(2000).decode("latin-1")
-            while self.f.readline(8000) not in (b"\r\n", b"\n", b""):
-                pass
-            code = int((line.split() + ["0", "0"])[1])
-            if code != 101:
-                raise Closed(code, "handshake")
-        except BaseException:
-            s.close()
-            raise
-        s.settimeout(40)
-        self.s, self.lock, self.dead = s, threading.Lock(), False
-
-    def frame(self, op, b):
-        n, m = len(b), os.urandom(4)
-        h = bytes([0x80 | op]) + (bytes([0x80 | n]) if n < 126 else b"\xfe" + struct.pack(">H", n) if n < 65536 else b"\xff" + struct.pack(">Q", n)) + m
-        x = (int.from_bytes(b, "big") ^ int.from_bytes((m * (n // 4 + 1))[:n], "big")).to_bytes(n, "big") if n else b""
-        with self.lock:
-            self.s.sendall(h + x)
-
-    def send(self, d):
-        self.frame(1, json.dumps(d, ensure_ascii=False).encode())
-
-    def take(self, n):
-        b = self.f.read(n)
-        if b is None or len(b) < n:
-            raise Closed(1006, "eof")
-        return b
-
-    def recv(self):
-        out = b""
-        while True:
-            a, c = self.take(2)
-            n = c & 127
-            n = struct.unpack(">H", self.take(2))[0] if n == 126 else struct.unpack(">Q", self.take(8))[0] if n == 127 else n
-            if n > 16_000_000:
-                raise Closed(1009, "too big")
-            m = self.take(4) if c & 128 else b""
-            b = self.take(n)
-            if m:
-                b = bytes(v ^ m[i % 4] for i, v in enumerate(b))
-            op = a & 15
-            if op == 8:
-                raise Closed(struct.unpack(">H", b[:2])[0] if len(b) > 1 else 1005, b[2:].decode("utf-8", "replace"))
-            if op == 9:
-                self.frame(10, b)
-            elif op in (0, 1, 2):
-                out += b
-                if a & 128:
-                    return json.loads(out)
-
-    def close(self):
-        self.dead = True
-        try:
-            self.frame(8, struct.pack(">H", 1000))
-        except (OSError, ValueError):
-            pass
-        try:
-            self.s.shutdown(socket.SHUT_RDWR)
-        except OSError:
-            pass
-        self.s.close()
+def WS(key, host=HOST, port=443, tls=True):
+    return Socket(host, port, PATH + "?key=" + urllib.parse.quote(key), tls)
 
 
 TOOL = [{"functionDeclarations": [{"name": "computer", "description": "사용자의 컴퓨터에서 일을 순서대로 실행하고 결과를 돌려받는다. 부탁받은 일은 말로만 답하지 말고 반드시 이 함수를 부른다.",

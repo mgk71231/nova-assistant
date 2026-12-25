@@ -3,7 +3,7 @@
 import http.client, io, json, os, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
-VERSION = "10"
+VERSION = "11"
 HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 NOWIN = 0x08000000 if WIN else 0
