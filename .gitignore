@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+nova-log.txt
+settings.json
+store.json
+.env
