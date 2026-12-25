@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="referrer" content="strict-origin-when-cross-origin">
+<title>NOVA · 음성 비서</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23071524'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ffc468'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='5' fill='none' stroke='%2396dcff' stroke-width='1.6' transform='rotate(-24 16 16)'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbit&family=Oxanium:wght@300;500&display=swap">
+<style>
+:root{color-scheme:dark;--gold:#ffc468;--ice:#9adfff;--ink:#fdf6ea;--dim:#a9c4d3;--line:#9adfff3a;--num:Oxanium,Orbit,"Malgun Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;background:#02060d;color:var(--ink);font:16px/1.5 Orbit,"Malgun Gothic",sans-serif}
+#gl{position:fixed;inset:0;width:100%;height:100%;cursor:pointer}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#0b2236a8;border-radius:9px;padding:6px 14px;min-height:40px}
+button:hover{border-color:var(--gold);background:#12324cc9}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+.side{position:fixed;top:4vh;bottom:4vh;width:21vw;display:flex;flex-direction:column;gap:3vh;transition:opacity .5s,transform .5s;pointer-events:none}
+.side>*{pointer-events:auto}
+#left{left:2.6vw}#right{right:2.6vw;padding-top:62px}
+body:not(.ready) .side,body:not(.ready) #bar,body:not(.ready) #dock{opacity:0}
+body:not(.ready) #left{transform:translateX(-30px)}body:not(.ready) #right{transform:translateX(30px)}
+.side section{border-top:1px solid var(--line);padding-top:11px;position:relative}
+.side section::before{content:"";position:absolute;left:0;top:-2px;width:34px;height:3px;background:var(--gold)}
+#right section::before{left:auto;right:0}
+h2{margin:0 0 7px;font-size:15px;font-weight:400;color:var(--ice);display:flex;justify-content:space-between}
+#clock{font:300 clamp(46px,5.4vw,88px)/.95 var(--num);display:flex;align-items:baseline;gap:8px}
+#clock small{font-size:.34em;color:var(--gold)}
+#date{color:var(--ice);margin-top:6px}
+#wx{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;align-items:center}
+#wx svg{width:58px;height:58px}#wx b{font:300 38px/1 var(--num)}#wx p{margin:0;grid-column:1/-1;color:var(--dim);font-size:15px}
+#sys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;font-size:14px;color:var(--dim)}
+.dial{position:relative;aspect-ratio:1;max-width:92px;margin:auto auto 4px;width:100%}.dial svg{width:100%;height:100%;transform:rotate(135deg)}
+.dial b{position:absolute;inset:0;display:grid;place-items:center;font:500 clamp(16px,1.6vw,23px) var(--num);color:var(--ink)}
+#log{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:7px;font-size:15px;line-height:1.42;-webkit-mask:linear-gradient(transparent,#000 30%)}
+#log p{margin:0;color:#cfe6f3}#log p.me{color:var(--gold)}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:15px;line-height:1.4}
+#todos button{min-height:0;border:0;background:none;padding:3px 0;text-align:left;width:100%;display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:start}
+#todos button::before{content:"";width:15px;height:15px;border:1.5px solid var(--ice);border-radius:4px;margin-top:3px}#todos button:hover::before{background:var(--gold);border-color:var(--gold)}
+#alarms li{display:grid;grid-template-columns:auto 1fr;gap:10px}#alarms b{font:500 17px var(--num);color:var(--gold)}
+#news li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#d5e7f0}
+.empty{color:var(--dim)}
+#did{flex:1;overflow:hidden;min-height:0}#steps li:not(.empty){display:grid;grid-template-columns:20px auto 1fr;gap:8px;align-items:baseline;animation:in .5s cubic-bezier(.2,.9,.3,1) backwards}
+#steps li::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--ice);box-shadow:0 0 12px var(--ice);align-self:center;justify-self:center}#steps li.empty::before{display:none}#steps li.no::before{background:#ff7a5c;box-shadow:0 0 12px #ff7a5c}
+#steps span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#steps li.old{opacity:.55}
+@keyframes in{from{opacity:0;transform:translateX(-14vw) scale(.7)}}
+#focus{position:fixed;left:26vw;top:3.4vh;z-index:2;display:flex;align-items:center;gap:14px;color:var(--ice);background:#071524d9;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 14px 14px;padding:6px 10px 6px 20px;white-space:nowrap}#focus b{font:300 34px/1.1 var(--num);color:var(--gold)}#focus button{min-height:34px;padding:2px 12px;font-size:14px}
+#files{position:fixed;left:50%;top:50%;width:min(620px,92vw);transform:translate(-50%,-56%);background:#071524f5;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 18px 18px;padding:16px 20px;z-index:5;box-shadow:0 20px 80px #000a}#files header{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:6px}
+#fl{list-style:none;margin:0;padding:0}#fl button{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;display:grid;grid-template-columns:34px 1fr auto;gap:10px;text-align:left;padding:11px 4px;align-items:baseline}#fl button:hover{background:#12324c99}#fl b{font:500 20px var(--num);color:var(--gold)}#fl small{color:var(--dim)}
+#bar{position:fixed;right:2.6vw;top:4vh;display:flex;gap:8px;z-index:2;transition:opacity .5s}
+#bar button{font-size:15px;padding:6px 11px}#tk[aria-pressed=true]{background:var(--ice);color:#04202e;border-color:var(--ice)}#mic[aria-pressed=true]{background:var(--gold);color:#1c1206;border-color:var(--gold)}
+#dock{position:fixed;left:26vw;right:26vw;bottom:3.4vh;text-align:center;z-index:2;transition:opacity .5s}
+#say{font-size:clamp(20px,2vw,32px);line-height:1.35;text-shadow:0 0 22px #02060d,0 2px 6px #02060d;max-height:4.1em;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+#sub{color:var(--ice);margin:6px 0 12px}
+#took{color:var(--dim);font-size:14px;margin:-6px 0 12px}#took.bad{color:#ffb39e}
+#ask{display:flex;gap:8px}#ask input{flex:1;min-height:46px;border-radius:9px;border:1px solid var(--line);background:#071524d9;padding:0 18px}#ask input::placeholder{color:var(--dim)}
+#chips{display:flex;gap:8px;justify-content:center;margin-top:10px;flex-wrap:nowrap;overflow:hidden}#chips button{font-size:14px;min-height:34px;padding:3px 12px;white-space:nowrap;flex:none}
+#yt{position:fixed;left:31vw;right:2.6vw;top:calc(4vh + 56px);bottom:23vh;background:#061220f2;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 16px 16px;padding:14px;display:flex;flex-direction:column;gap:12px;opacity:0;transform:translateY(8vh) scale(.95);visibility:hidden;transition:.5s cubic-bezier(.2,.9,.3,1);z-index:3}
+#yt.on{opacity:1;transform:none;visibility:visible}#yt.full{inset:0;border:0;border-radius:0;z-index:9}
+body.tv #right{opacity:0;visibility:hidden}body.tv #left{opacity:0;visibility:hidden}body.tv #dock{left:31vw;right:2.6vw}body.tv #chips{display:none}body.tv #focus{left:2.6vw}
+#yt header{display:flex;gap:8px;align-items:center}#q{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px}
+#grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:14px;overflow:auto;padding:3px}
+#grid button{padding:0;background:none;border:0;text-align:left;display:block;position:relative}
+#grid img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;background:#0d3350;color:transparent}
+#grid button:hover img{outline:2px solid var(--gold)}#grid b{position:absolute;left:8px;top:8px;background:var(--gold);color:#1c1206;border-radius:7px;padding:0 10px;font:500 18px/1.6 var(--num)}
+#grid span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.35;margin-top:6px}
+#play{flex:1;border-radius:8px;overflow:hidden;background:#000}#play iframe{width:100%;height:100%;border:0;display:block}
+#bootlog{position:fixed;left:50%;transform:translateX(-50%);bottom:11vh;text-align:center;color:var(--ice);line-height:1.8;z-index:4}#bootlog b{color:var(--gold);font-weight:400}
+#ring{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;background:#0b2236;border:2px solid var(--gold);border-radius:16px;padding:26px 40px;text-align:center;font-size:26px;box-shadow:0 0 90px #ffc46866}#ring button{margin-top:16px;background:var(--gold);color:#1c1206;font-size:18px}
+dialog{border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 18px 18px;background:#071524;color:var(--ink);padding:26px;width:min(620px,94vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:#02060dcf}dialog h3{margin:0 0 14px;font-size:25px;font-weight:400}dialog h4{margin:18px 0 8px;color:var(--ice);font-weight:400;font-size:16px}
+dialog label{display:block;margin:13px 0 5px}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+dialog input:not([type=checkbox]):not([type=range]),dialog select,dialog textarea{width:100%;min-height:44px;background:#0c2a42;border:1px solid var(--line);border-radius:9px;padding:8px 13px}dialog textarea{min-height:92px;resize:vertical;line-height:1.5}
+dialog input[type=range]{width:100%;accent-color:var(--gold)}dialog input[type=checkbox]{width:19px;height:19px;accent-color:var(--gold);vertical-align:-3px;margin-right:8px}
+dialog small{display:block;font-size:14px;color:var(--dim);margin-top:5px}
+.card{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;border-top:1px solid var(--line);padding:16px 0;margin-top:8px}.card b{font-weight:400;font-size:19px;color:var(--gold)}.card p{margin:4px 0;color:var(--ice)}.card p:empty{display:none}#up.new{border-color:var(--gold);color:var(--gold)}
+.go{background:var(--gold);color:#1c1206;border-color:var(--gold)}.go:hover{background:#ffd999}
+.end{display:flex;gap:9px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}.ex{display:flex;flex-wrap:wrap;gap:8px}.ex button{font-size:15px}
+@media(max-width:1180px),(max-height:640px){#log{display:none}}
+@media(max-height:740px){.side{gap:2vh}#news li:nth-child(n+3),#did{display:none}#chips{display:none}}
+@media(max-width:1300px){#focus{left:50%;transform:translateX(-50%);top:calc(4vh + 52px)}}
+@media(max-width:1000px){.side{display:none}#dock{left:6vw;right:6vw}#yt{left:2.6vw}body.tv #dock{left:6vw;right:6vw}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="gl" aria-label="눌러서 말하기"></canvas>
+<div class="side" id="left">
+<div><div id="clock"></div><div id="date"></div></div>
+<section><h2><span id="wc">날씨</span></h2><div id="wx"><span class="empty">불러오는 중</span></div></section>
+<section><h2><span>컴퓨터</span></h2><div id="sys"></div></section>
+<section id="log" aria-live="off"></section></div>
+<div class="side" id="right">
+<section><h2><span>할 일</span><span id="tn"></span></h2><ul id="todos"></ul></section>
+<section><h2><span>알림</span></h2><ul id="alarms"></ul></section>
+<section><h2><span>뉴스</span></h2><ul id="news"></ul></section>
+<section id="did"><h2><span>방금 한 일</span></h2><ul id="steps"><li class="empty">시킨 일이 여기에 쌓여요</li></ul></section></div>
+<div id="focus" hidden><b id="fn"></b><span>집중하는 중</span><button id="fx">그만하기</button></div>
+<section id="files" aria-label="찾은 파일" hidden><header><span>찾은 파일</span><button id="fc">닫기</button></header><ol id="fl"></ol></section>
+<div id="bar"><button id="mic" aria-pressed="false">마이크</button><button id="tk" aria-pressed="false">대화 모드</button><button id="up">업그레이드</button><button id="mini">미니 창</button><button id="full">전체 화면</button><button id="help">도움말</button><button id="set">설정</button></div>
+<section id="yt" aria-label="유튜브"><header><span id="q"></span><button id="list" hidden>목록</button><button id="out" hidden>유튜브에서 보기</button><button id="big" hidden>크게</button><button id="close">닫기</button></header><div id="grid"></div><div id="play" hidden></div></section>
+<div id="dock"><div id="say" aria-live="polite"></div><div id="sub"></div><div id="took" hidden></div><form id="ask"><input id="text" autocomplete="off" aria-label="명령 입력" placeholder="말하거나 여기에 적어 주세요"><button>보내기</button></form><div id="chips"></div></div>
+<div id="bootlog" hidden></div>
+<div id="ring" role="alertdialog" hidden><div id="rt2"></div><button id="stopring">알겠어요</button></div>
+<dialog id="hello"><h3>안녕하세요, <span class="nm"></span>예요</h3><p>“<span class="nm"></span>”라고 부르고 할 일을 말해 주세요. 시작을 누르면 크롬이 마이크를 써도 되는지 물어봐요. <b>허용</b>을 눌러 주세요.</p><small>음성을 글자로 바꾸는 일은 크롬이 해요. 마이크가 켜져 있는 동안 소리는 구글 서버로 보내져요. 마이크 버튼으로 언제든 끌 수 있어요.</small><div class="end"><button id="nomic">글자로만 쓰기</button><button class="go" id="start">시작</button></div></dialog>
+<dialog id="hd"><h3>이렇게 말해 보세요</h3><small>누르면 바로 실행돼요. 어디서든 Ctrl+Alt+N을 눌러도 노바가 깨어나요. 말하는 중에 화면을 누르거나 Esc를 누르면 멈춰요. 구글 키가 있으면 돌려 말해도 알아들어요.</small><div id="hx"></div><div class="end"><button class="go" id="hc">닫기</button></div></dialog>
+<dialog id="ud"><h3>노바 업그레이드</h3><small>전부 무료예요. 누른 것만 내려받아요.</small>
+<div class="card"><div><b>사람 같은 목소리</b><p id="vs"></p><small>약 450MB. 이 노트북 안에서 돌아가서 횟수 제한이 없어요. 목소리 13개 중에 골라요.</small></div><button id="vi" class="go">설치</button></div>
+<div class="card"><div><b>노트북 AI</b><p id="as"></p><small>약 3.4GB. 인터넷 한도 없이 무제한으로 대화해요. 구글보다 느리고 가끔 틀려요.</small></div><button id="ai" class="go">설치</button></div>
+<div class="card"><div><b>구글 AI 키</b><p id="ks"></p><small>제일 빠르고 똑똑해요. 하루 무료 한도가 끝나면 노트북 AI로 자동으로 넘어가요.</small></div><button id="ki">키 넣기</button></div>
+<div class="card" id="xc"><div><b>말귀 점검</b><p id="xs"></p><small>돌려 말한 문장 7개를 구글 AI에게 물어보고, 대화 모드도 연결해 봐요. 실제로 실행하지는 않아요. 무료 사용량을 7번 써요.</small></div><button id="xi">점검</button></div>
+<div class="end"><button class="go" id="uc">닫기</button></div></dialog>
+<dialog id="dlg"><form method="dialog"><h3>설정</h3>
+<div class="two"><div><label for="nm">비서 이름</label><input id="nm" maxlength="10"></div><div><label for="cl">나를 부르는 말</label><input id="cl" maxlength="12" placeholder="비우면 안 불러요"></div>
+<div><label for="ct">날씨 지역</label><input id="ct" maxlength="20"></div><div><label for="nv">목소리</label><select id="nv"></select></div>
+<div><label for="rt">말하는 속도</label><input id="rt" type="range" min="0.7" max="1.5" step="0.05"></div><div><label for="pt">기본 음성 높낮이</label><input id="pt" type="range" min="0.6" max="1.4" step="0.05"></div></div><div class="end" style="margin-top:8px"><button type="button" id="try">들어보기</button></div><select id="vc" hidden></select>
+<label for="key">무료 AI 키 (제미나이)</label><input id="key" type="password" autocomplete="off"><small id="kst"></small><small>aistudio.google.com/apikey 에서 만들어요. 결제 수단은 연결하지 마세요. 무료 키로 나눈 대화는 구글이 제품 개선에 쓸 수 있어요. 뜻을 알아들으려고 할 일, 알림, 기억, 유튜브 제목, 열린 프로그램 이름도 함께 보내요.</small>
+<label><input type="checkbox" id="al">이름을 부르면 깨어나기 (항상 듣기)</label>
+<div class="end" style="justify-content:flex-start;margin-top:10px"><button type="button" id="lb">내 발음 익히기</button><button type="button" id="lc">익힌 발음 지우기</button></div><small>불러도 못 알아들으면 눌러요. 이름을 네 번 부르면, 크롬이 내 발음을 어떻게 듣는지 외워요.</small><small id="ln" style="color:var(--gold)"></small>
+<label><input type="checkbox" id="tl">부르면 바로 대화 모드로 (구글 키 필요)</label><small>전화하듯 끊김 없이 주고받아요. 말하는 도중에 끼어들어도 돼요. 대화하는 동안 마이크 소리가 구글 AI로 바로 가고, 목소리도 구글 목소리로 바뀌어요.</small>
+<label for="lv">대화 모드 목소리</label><select id="lv"></select>
+<label><input type="checkbox" id="ey">화면 보기 허용 (“이 화면 설명해 줘”)</label><small>부탁할 때만 화면을 한 장 찍어 구글 AI로 보내요. 비밀번호나 개인정보가 보일 때는 쓰지 마세요.</small>
+<label><input type="checkbox" id="tp">먼저 말 걸기 (배터리가 얼마 안 남았을 때)</label>
+<label for="ro">나만의 모드</label><textarea id="ro" spellcheck="false"></textarea><small>한 줄에 하나씩, “모드 이름 = 명령, 명령” 형식이에요. “작업 모드 시작”이라고 말하면 차례로 실행해요.</small>
+<div class="end"><button type="button" id="ico">바탕화면 아이콘 만들기</button><button type="button" id="del">키 지우기</button><button value="no" formnovalidate>취소</button><button value="ok" class="go">저장</button></div></form></dialog>
+<script>window.TOKEN='%%TOKEN%%'</script><script src="/orb.js"></script><script src="/ui.js"></script></body></html>
