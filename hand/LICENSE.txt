@@ -1,0 +1,5 @@
+손 인식 파일(hands*, hand_landmark_lite.tflite)은 Google MediaPipe Hands 0.4 (@mediapipe/hands) 입니다.
+Copyright The MediaPipe Authors. Apache License 2.0
+https://www.apache.org/licenses/LICENSE-2.0
+https://github.com/google-ai-edge/mediapipe
+이 폴더에서는 파일을 압축하고 나누어 담았을 뿐 내용은 바꾸지 않았습니다.
