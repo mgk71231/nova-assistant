@@ -3,15 +3,22 @@
 import sys
 if sys.version_info < (3, 8):
     sys.exit(input("파이썬이 너무 오래됐어요. python.org 에서 새로 설치해 주세요. 엔터를 누르면 닫혀요"))
-import json, queue, re, secrets, socketserver, threading, time
+import gzip, json, queue, re, secrets, socketserver, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import body, extra, info, live as talk, mind, plus, web
+import body, extra, info, live as talk, mate, mind, pc, web
 from base import HERE, VERSION, WIN, Oops, conf, fetch, note, public_conf, save_conf, store, warm
 
 TOKEN = secrets.token_urlsafe(24)
 live = {"ping": time.time(), "calls": 0}
-CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline' https://www.youtube.com; style-src 'unsafe-inline' https://fonts.googleapis.com; "
+CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.youtube.com; style-src 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src https://fonts.gstatic.com; img-src data: https://i.ytimg.com; frame-src https://www.youtube.com; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'")
+
+
+def called():
+    """Ctrl+Alt+N: 일하는 중이면 멈추고, 아니면 부른다"""
+    if mind.BUSY.locked():
+        mind.STOP[0] = True
+    live.update(calls=live["calls"] + 1)
 
 
 def panel():
@@ -31,7 +38,7 @@ def panel():
 def tick():
     s = store()
     b = body.stats()
-    return {**b, "tip": plus.nudge(b) if conf()["tips"] else "", "exam": mind.exam, "todos": s["todos"][:8], "todoN": len(s["todos"]), "alarms": s["alarms"][:4], "due": mind.due(), "calls": live["calls"], "now": time.time(), "voice": extra.voice, "ai": extra.ai}
+    return {**b, "tip": mate.finished() or mate.tip(b, mind.BUSY.locked()), "mission": mate.MISSION["say"], "ui": [mind.UI_LATER.pop(0) for _ in mind.UI_LATER[:]], "exam": mind.exam, "todos": s["todos"][:8], "todoN": len(s["todos"]), "alarms": s["alarms"][:4], "due": mind.due(), "calls": live["calls"], "now": time.time(), "voice": extra.voice, "ai": extra.ai}
 
 
 class Server(ThreadingHTTPServer):
@@ -99,6 +106,12 @@ class H(BaseHTTPRequestHandler):
             return self.out(200, (HERE / "orb.js").read_bytes(), "text/javascript")
         if self.path == "/mic.js":
             return self.out(200, (HERE / "mic.js").read_bytes(), "text/javascript")
+        if self.path == "/hand.js":
+            return self.out(200, (HERE / "hand.js").read_bytes(), "text/javascript")
+        m = re.fullmatch(r"/hand/(hands?_?[a-z_]*\.(js|wasm|data|binarypb|tflite))", self.path)
+        if m:                                          # 손 인식 파일은 나눠 압축해 둔 것을 합쳐서 준다
+            b = b"".join(p.read_bytes() for p in sorted((HERE / "hand").glob(m[1] + ".gz?")))
+            return self.out(200, gzip.decompress(b), {"js": "text/javascript", "wasm": "application/wasm"}.get(m[2], "application/octet-stream")) if b else self.out(404, {})
         if self.path == "/nova-alive":
             return self.out(200, {"nova": True, "v": VERSION})
         self.out(404, {})
@@ -173,6 +186,14 @@ class H(BaseHTTPRequestHandler):
                 else:
                     body.nova_window("https://www.youtube.com/watch?v=" + d["id"])
                 return self.out(200, {})
+            if p == "/api/prog":
+                return self.out(200, mind.PROG)
+            if p == "/api/hand":
+                pc.hand(d.get("l") if isinstance(d.get("l"), list) else [])
+                return self.out(200, {})
+            if p == "/api/stop":
+                mind.STOP[0] = True
+                return self.out(200, {})
             if p == "/api/duck":
                 web.duck(d.get("on") is True)
                 return self.out(200, {})
@@ -217,7 +238,7 @@ def main():
     threading.Thread(target=web.keeper, daemon=True).start()
     if WIN:
         threading.Thread(target=body.load_apps, daemon=True).start()
-        threading.Thread(target=body.hotkey, args=(lambda: live.update(calls=live["calls"] + 1),), daemon=True).start()
+        threading.Thread(target=body.hotkey, args=(called,), daemon=True).start()
     if not body.find_chrome():
         print("크롬을 못 찾았어요. 말로 하는 기능은 크롬에서만 돼요. google.com/chrome 에서 설치해 주세요.")
     print(f"노바 v{VERSION} 켜졌어요. 이 창은 작게 내려 두세요. 노바 창을 닫으면 이 창도 꺼져요.")

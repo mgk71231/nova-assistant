@@ -43,10 +43,14 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:15px;line-h
 #steps span{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#steps li.old{opacity:.55}
 @keyframes in{from{opacity:0;transform:translateX(-14vw) scale(.7)}}
 #focus{position:fixed;left:26vw;top:3.4vh;z-index:2;display:flex;align-items:center;gap:14px;color:var(--ice);background:#071524d9;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 14px 14px;padding:6px 10px 6px 20px;white-space:nowrap}#focus b{font:300 34px/1.1 var(--num);color:var(--gold)}#focus button{min-height:34px;padding:2px 12px;font-size:14px}
+#cam{position:fixed;right:2.6vw;bottom:4vh;width:21vw;min-width:200px;background:#071524f2;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 16px 16px;padding:10px;z-index:4}
+#cam div{position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:8px;background:#04101b}#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#cam video{transform:scaleX(-1);opacity:.5;filter:saturate(.4)}
+#cam p{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px}#cam b{font-weight:400;color:var(--gold)}#cam button{min-height:34px;padding:3px 12px;font-size:14px}#cam small{color:var(--dim);font-size:13px}
+body.tv #cam{right:auto;left:2.6vw}
 #files{position:fixed;left:50%;top:50%;width:min(620px,92vw);transform:translate(-50%,-56%);background:#071524f5;border:1px solid var(--line);border-top:2px solid var(--gold);border-radius:6px 6px 18px 18px;padding:16px 20px;z-index:5;box-shadow:0 20px 80px #000a}#files header{display:flex;justify-content:space-between;align-items:center;font-size:20px;margin-bottom:6px}
 #fl{list-style:none;margin:0;padding:0}#fl button{width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;display:grid;grid-template-columns:34px 1fr auto;gap:10px;text-align:left;padding:11px 4px;align-items:baseline}#fl button:hover{background:#12324c99}#fl b{font:500 20px var(--num);color:var(--gold)}#fl small{color:var(--dim)}
 #bar{position:fixed;right:2.6vw;top:4vh;display:flex;gap:8px;z-index:2;transition:opacity .5s}
-#bar button{font-size:15px;padding:6px 11px}#tk[aria-pressed=true]{background:var(--ice);color:#04202e;border-color:var(--ice)}#mic[aria-pressed=true]{background:var(--gold);color:#1c1206;border-color:var(--gold)}
+#bar button{font-size:15px;padding:6px 11px}#tk[aria-pressed=true],#hb[aria-pressed=true]{background:var(--ice);color:#04202e;border-color:var(--ice)}#mic[aria-pressed=true]{background:var(--gold);color:#1c1206;border-color:var(--gold)}
 #dock{position:fixed;left:26vw;right:26vw;bottom:3.4vh;text-align:center;z-index:2;transition:opacity .5s}
 #say{font-size:clamp(20px,2vw,32px);line-height:1.35;text-shadow:0 0 22px #02060d,0 2px 6px #02060d;max-height:4.1em;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
 #sub{color:var(--ice);margin:6px 0 12px}
@@ -92,8 +96,9 @@ dialog small{display:block;font-size:14px;color:var(--dim);margin-top:5px}
 <section><h2><span>뉴스</span></h2><ul id="news"></ul></section>
 <section id="did"><h2><span>방금 한 일</span></h2><ul id="steps"><li class="empty">시킨 일이 여기에 쌓여요</li></ul></section></div>
 <div id="focus" hidden><b id="fn"></b><span>집중하는 중</span><button id="fx">그만하기</button></div>
+<section id="cam" aria-label="손 조작" hidden><div><video id="cv" muted playsinline></video><canvas id="cs" width="320" height="240"></canvas></div><p><b id="ch"></b><button id="cx">끄기</button></p><small>카메라 켜짐. 영상은 이 컴퓨터 안에서만 봐요</small></section>
 <section id="files" aria-label="찾은 파일" hidden><header><span>찾은 파일</span><button id="fc">닫기</button></header><ol id="fl"></ol></section>
-<div id="bar"><button id="mic" aria-pressed="false">마이크</button><button id="tk" aria-pressed="false">대화 모드</button><button id="up">업그레이드</button><button id="mini">미니 창</button><button id="full">전체 화면</button><button id="help">도움말</button><button id="set">설정</button></div>
+<div id="bar"><button id="mic" aria-pressed="false">마이크</button><button id="tk" aria-pressed="false">대화 모드</button><button id="hb" aria-pressed="false">손 조작</button><button id="up">업그레이드</button><button id="mini">미니 창</button><button id="full">전체 화면</button><button id="help">도움말</button><button id="set">설정</button></div>
 <section id="yt" aria-label="유튜브"><header><span id="q"></span><button id="list" hidden>목록</button><button id="out" hidden>유튜브에서 보기</button><button id="big" hidden>크게</button><button id="close">닫기</button></header><div id="grid"></div><div id="play" hidden></div></section>
 <div id="dock"><div id="say" aria-live="polite"></div><div id="sub"></div><div id="took" hidden></div><form id="ask"><input id="text" autocomplete="off" aria-label="명령 입력" placeholder="말하거나 여기에 적어 주세요"><button>보내기</button></form><div id="chips"></div></div>
 <div id="bootlog" hidden></div>
@@ -115,8 +120,8 @@ dialog small{display:block;font-size:14px;color:var(--dim);margin-top:5px}
 <div class="end" style="justify-content:flex-start;margin-top:10px"><button type="button" id="lb">내 발음 익히기</button><button type="button" id="lc">익힌 발음 지우기</button></div><small>불러도 못 알아들으면 눌러요. 이름을 네 번 부르면, 크롬이 내 발음을 어떻게 듣는지 외워요.</small><small id="ln" style="color:var(--gold)"></small>
 <label><input type="checkbox" id="tl">부르면 바로 대화 모드로 (구글 키 필요)</label><small>전화하듯 끊김 없이 주고받아요. 말하는 도중에 끼어들어도 돼요. 대화하는 동안 마이크 소리가 구글 AI로 바로 가고, 목소리도 구글 목소리로 바뀌어요.</small>
 <label for="lv">대화 모드 목소리</label><select id="lv"></select>
-<label><input type="checkbox" id="ey">화면 보기 허용 (“이 화면 설명해 줘”)</label><small>부탁할 때만 화면을 한 장 찍어 구글 AI로 보내요. 비밀번호나 개인정보가 보일 때는 쓰지 마세요.</small>
-<label><input type="checkbox" id="tp">먼저 말 걸기 (배터리가 얼마 안 남았을 때)</label>
+<label><input type="checkbox" id="ey">화면 보기 허용 (“이 화면 설명해 줘”, 여러 단계 일 시키기)</label><small>부탁할 때만 화면 사진이나 화면의 버튼 이름을 구글 AI로 보내요. 비밀번호나 개인정보가 보일 때는 쓰지 마세요.</small>
+<label><input type="checkbox" id="tp">먼저 말 걸기와 습관 기억 (다운로드 완료, 비, 일정, 휴식, 배터리)</label>
 <label for="ro">나만의 모드</label><textarea id="ro" spellcheck="false"></textarea><small>한 줄에 하나씩, “모드 이름 = 명령, 명령” 형식이에요. “작업 모드 시작”이라고 말하면 차례로 실행해요.</small>
 <div class="end"><button type="button" id="ico">바탕화면 아이콘 만들기</button><button type="button" id="del">키 지우기</button><button value="no" formnovalidate>취소</button><button value="ok" class="go">저장</button></div></form></dialog>
-<script>window.TOKEN='%%TOKEN%%'</script><script src="/orb.js"></script><script src="/ui.js"></script></body></html>
+<script>window.TOKEN='%%TOKEN%%'</script><script src="/orb.js"></script><script src="/hand.js"></script><script src="/ui.js"></script></body></html>

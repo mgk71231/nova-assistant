@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""더 똑똑한 손: 파일 찾기, 단축키, 창 나누기, 글 초안, 환율, 미세먼지 (삭제·전송·결제 없음)"""
-import ctypes, json, os, random, re, subprocess, time
+"""더 똑똑한 손: 파일 찾기와 정리, 단축키, 창 나누기, 글 초안, 환율, 미세먼지. 지우기는 휴지통까지만, 그것도 물어본 뒤에"""
+import ctypes, json, os, random, re, shutil, subprocess, time
 from pathlib import Path
 import body, info
-from base import DATA, WIN, Oops, cached_fetch, josa, note
+from base import DATA, WIN, Ask, Oops, cached_fetch, josa, note
 
 # ---------- 파일 찾기 ----------
 KIND = {"피피티|ppt|파워포인트|발표 ?자료|슬라이드": "ppt pptx", "pdf|피디에프": "pdf", "한글 ?(?:파일|문서)|hwp": "hwp hwpx", "워드 ?(?:파일|문서)|docx?": "doc docx",
@@ -89,17 +89,167 @@ def open_file(x):
     return "열었어요"
 
 
+# ---------- 파일 정리 ----------
+JOURNAL = [lambda moves: None]                         # 되돌릴 수 있게 적어 두는 함수 (mind가 넣어 준다)
+WANT = ["", 0.0]                                       # 여러 개를 찾았을 때 다음 번호로 할 일
+
+
+def one_file(x):
+    """'2'나 '과제 피피티' -> 파일 하나. 여러 개면 목록을 띄우고 None"""
+    m = re.fullmatch(r"(\d+) ?번?", x.strip())
+    if not m:
+        find_file(x)
+        if len(FOUND) > 1:
+            return None
+    i = int(m[1]) - 1 if m else 0
+    if not FOUND:
+        raise Oops("먼저 어떤 파일인지 말해 주세요")
+    if not 0 <= i < len(FOUND):
+        raise Oops(f"목록에는 {len(FOUND)}번까지 있어요")
+    if not os.path.isfile(FOUND[i]):
+        raise Oops("그 파일이 지금은 없어요")
+    return Path(FOUND[i])
+
+
+def which(todo):
+    WANT[:] = [todo, time.time()]
+    n = len(FOUND)
+    ui = [{"name": os.path.basename(p), "dir": os.path.basename(os.path.dirname(p)) or p[:3], "day": time.strftime("%m월 %d일", time.localtime(os.path.getmtime(p)))} for p in FOUND]
+    return f"{n}개 있어요. 몇 번이에요?", [{"files": ui}]
+
+
+class _Op(ctypes.Structure):
+    _fields_ = [("h", ctypes.c_void_p), ("f", ctypes.c_uint), ("a", ctypes.c_wchar_p), ("b", ctypes.c_wchar_p), ("flags", ctypes.c_ushort), ("stop", ctypes.c_int), ("m", ctypes.c_void_p), ("t", ctypes.c_wchar_p)]
+
+
+def recycle(p):
+    """휴지통으로 보낸다. 휴지통이 없는 USB나 인터넷 드라이브의 파일은 손대지 않는다"""
+    p = os.path.abspath(p)
+    if not WIN:
+        raise Oops("이 기능은 윈도우에서만 돼요")
+    if p.startswith("\\\\") or body.K.GetDriveTypeW(p[:3]) != 3:
+        raise Oops("USB나 인터넷 드라이브에는 휴지통이 없어서 지우면 되살릴 수 없어요. 그건 직접 지워 주세요")
+    buf = ctypes.create_unicode_buffer(p + "\0\0", len(p) + 2)
+    op = _Op(f=3, a=ctypes.cast(buf, ctypes.c_wchar_p), flags=0x40 | 0x10 | 0x400 | 0x4 | 0x4000)
+    f = ctypes.windll.shell32.SHFileOperationW
+    f.argtypes = [ctypes.POINTER(_Op)]
+    r = f(ctypes.byref(op))
+    if r or op.stop or os.path.exists(p):
+        note("recycle", r, op.stop)
+        raise Oops("휴지통에 넣지 못했어요. 다른 앱에서 열려 있는지 봐 주세요")
+
+
+def trash(x):
+    p = one_file(x)
+    if not p:
+        return which("trash")
+
+    def go():
+        recycle(p)
+        FOUND.clear()
+        return "휴지통에 넣었어요. 되살리려면 휴지통에서 복원하면 돼요"
+    raise Ask(f"{p.name}, 휴지통에 넣을까요?", go)
+
+
+def place(k):
+    k = re.sub(r"\s*(폴더|안|쪽)?(으로|로|에)?$", "", k.strip())
+    k = next((f for f in ("바탕화면", "다운로드", "문서", "사진", "동영상", "음악") if f in k), "") or k
+    try:
+        d = body.folder(k) if k in ("바탕화면", "다운로드", "문서", "사진", "동영상", "음악") else None
+    except (KeyError, Oops):
+        d = None
+    if not d:                                          # 바탕화면이나 문서 안에 있는 폴더 이름
+        for r in roots()[:6]:
+            for c in r.iterdir():
+                if c.is_dir() and body.norm(c.name) == body.norm(k):
+                    return c
+        raise Oops(f"{k} 폴더를 못 찾았어요")
+    return d
+
+
+def free(p):
+    """같은 이름이 있으면 덮어쓰지 않고 번호를 붙인다"""
+    q, i = p, 2
+    while q.exists():
+        q = p.with_name(f"{p.stem} ({i}){p.suffix}")
+        i += 1
+    return q
+
+
+def carry(x, copy=False):
+    """'2|바탕화면': 옮기거나 복사하기"""
+    who, _, to = x.partition("|")
+    d = place(to)
+    p = one_file(who)
+    if not p:
+        return which(("copy|" if copy else "move|") + to)
+    if p.parent == d and not copy:
+        return "이미 거기 있어요"
+    q = free(d / p.name)
+    try:
+        shutil.copy2(p, q) if copy else shutil.move(str(p), str(q))
+        if not copy:
+            JOURNAL[0]([(p, q)])
+    except OSError as e:
+        note("carry", type(e).__name__, e)
+        raise Oops("파일이 열려 있거나 권한이 없어서 못 했어요")
+    if not copy:
+        FOUND[:] = [str(q) if f == str(p) else f for f in FOUND]
+    return f"{next((f for f in ('바탕화면', '다운로드', '문서', '사진', '동영상', '음악') if f in to), d.name)} 폴더로 " + ("복사했어요" if copy else "옮겼어요")
+
+
+BADNAME = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def rename(x):
+    who, _, new = x.partition("|")
+    new = BADNAME.sub(" ", new).strip(" .")[:100]
+    if not new:
+        raise Oops("새 이름을 못 들었어요")
+    p = one_file(who)
+    if not p:
+        return which("rename|" + new)
+    if new.lower().endswith(p.suffix.lower()):         # 확장자는 그대로 둔다
+        new = new[:len(new) - len(p.suffix)] if p.suffix else new
+    q = free(p.with_name(new + p.suffix))
+    try:
+        p.rename(q)
+        JOURNAL[0]([(p, q)])
+    except OSError as e:
+        note("rename", type(e).__name__, e)
+        raise Oops("파일이 열려 있어서 이름을 못 바꿨어요")
+    FOUND[:] = [str(q) if f == str(p) else f for f in FOUND]
+    return f"이름을 {q.stem}{'로' if (ord(q.stem[-1]) - 0xAC00) % 28 in (0, 8) or not '가' <= q.stem[-1] <= '힣' else '으로'} 바꿨어요"
+
+
+def new_folder(x):
+    name, _, at = x.partition("|")
+    name = BADNAME.sub(" ", name).strip(" .")[:60] or "새 폴더"
+    d = place(at or "바탕화면") / name
+    if d.exists():
+        raise Oops("같은 이름의 폴더가 이미 있어요")
+    d.mkdir()
+    return f"{josa(name, '이라는', '라는')} 폴더를 만들었어요"
+
+
 # ---------- 단축키 ----------
 C, S, A = 0x11, 0x10, 0x12
 KEYS = {"새 탭": (C, 0x54), "탭 닫기": (C, 0x57), "닫은 탭 열기": (C, S, 0x54), "다음 탭": (C, 0x09), "이전 탭": (C, S, 0x09), "새로고침": (0x74,), "뒤로": (A, 0x25), "앞으로": (A, 0x27),
         "복사": (C, 0x43), "붙여넣기": (C, 0x56), "되돌리기": (C, 0x5A), "다시 실행": (C, 0x59), "저장": (C, 0x53), "확대": (C, 0xBB), "축소": (C, 0xBD),
-        "아래로": (0x22,), "위로": (0x21,), "맨 위": (C, 0x24), "맨 아래": (C, 0x23)}
+        "아래로": (0x22,), "위로": (0x21,), "맨 위": (C, 0x24), "맨 아래": (C, 0x23),
+        "탭": (0x09,), "이스케이프": (0x1B,), "스페이스": (0x20,), "한 글자 지우기": (0x08,), "전체 선택": (C, 0x41), "잘라내기": (C, 0x58), "찾기": (C, 0x46), "새 창": (C, 0x4E),
+        "왼쪽": (0x25,), "위쪽": (0x26,), "오른쪽": (0x27,), "아래쪽": (0x28,), "다른 이름으로 저장": (C, S, 0x53),
+        "시작 메뉴": (0x5B,), "작업 보기": (0x5B, 0x09), "창 전환": (A, 0x09), "윈도우 검색": (0x5B, 0x53), "알림 센터": (0x5B, 0x4E), "빠른 설정": (0x5B, 0x41), "옆 모니터로": (0x5B, S, 0x27)}
+SYS = ("시작 메뉴", "작업 보기", "창 전환", "윈도우 검색", "알림 센터", "빠른 설정")
 WEB = ("새 탭", "탭 닫기", "닫은 탭 열기", "다음 탭", "이전 탭", "새로고침", "뒤로", "앞으로")
 
 
 def press(k):
     if k not in KEYS:
         raise Oops("그 단축키는 몰라요")
+    if k in SYS:
+        body.tap(*KEYS[k])
+        return "네"
     ws = [w for w in body.windows() if not body.U.IsIconic(w[0])]
     if k in WEB:                                       # 다른 앱 창이 엉뚱하게 닫히지 않게 인터넷 창에서만
         ws = [w for w in ws if re.search(r"(Chrome|Edge|Whale|웨일|Firefox)$", w[1])]

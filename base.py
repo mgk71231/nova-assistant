@@ -3,7 +3,7 @@
 import http.client, io, json, os, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
 
-VERSION = "11"
+VERSION = "15"
 HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 NOWIN = 0x08000000 if WIN else 0
@@ -19,6 +19,14 @@ DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 내 �
 
 class Oops(Exception):
     """사용자에게 그대로 말해 줄 오류"""
+
+
+class Ask(Oops):
+    """하기 전에 사용자에게 꼭 물어봐야 하는 일. go는 '응'이라고 했을 때 할 일"""
+
+    def __init__(self, text, go):
+        super().__init__(text)
+        self.go = go
 
 
 def note(*a):

@@ -1,7 +1,7 @@
 /* 구체와 궤도: 전부 그래픽카드(WebGL)로 그린다 */
 window.Orb=(()=>{
 const {sin,cos,sqrt,min,max,PI}=Math,T=PI*2;
-const VS=`attribute vec4 p;attribute vec4 q;uniform vec2 uR;uniform vec2 uC;uniform float uS,uT,uP,uE,uB,uK,uD;uniform vec4 uM;varying vec4 vC;
+const VS=`attribute vec4 p;attribute vec4 q;uniform vec2 uR;uniform vec2 uC;uniform float uS,uT,uP,uE,uB,uK,uD;uniform vec4 uM;uniform float uA;varying vec4 vC;
 vec3 h(vec3 x){return fract(sin(vec3(dot(x,vec3(127.1,311.7,74.7)),dot(x,vec3(269.5,183.3,246.1)),dot(x,vec3(113.5,271.9,124.6))))*43758.5453)*2.-1.;}
 float n(vec3 x){vec3 i=floor(x),f=fract(x),u=f*f*(3.-2.*f);
 return mix(mix(mix(dot(h(i),f),dot(h(i+vec3(1,0,0)),f-vec3(1,0,0)),u.x),mix(dot(h(i+vec3(0,1,0)),f-vec3(0,1,0)),dot(h(i+vec3(1,1,0)),f-vec3(1,1,0)),u.x),u.y),
@@ -15,7 +15,7 @@ else if(p.w<1.5){float an=p.x*6.2831853;float hd=uP*q.w+p.z*2.4;float dr=sign(q.
  v=vec3(cos(an),0.,sin(an))*q.x;v.y+=p.y*.012;v.yz=r(q.y)*v.yz;v.xz=r(p.z+uP*.05)*v.xz;c=mix(gold,vec3(1.,.95,.82),tail);a=(.34+tail*1.2)*smoothstep(.45,1.,uB);z=1.05+tail*2.3;if(g<.0035){a=1.7;z=7.5;}}
 else if(p.w<2.5){vec3 b=p.xyz;float d=n(b*3.+uT*.9);v=b*(.17+.2*q.w+d*.16+uE*.16);v.xz=r(-uP*.9)*v.xz;c=mix(gold,vec3(1.,.93,.75),.5-q.w*.4);a=.75*uB;z=1.1;}
 else{v=p.xyz;v.xz=r(uP*.02)*v.xz;c=mix(ice,gold,step(.8,q.w));a=.3+.3*sin(uT*(1.+q.w*2.)+q.x*40.);z=.5+q.w*.8;}
-if(p.w<2.5){v.yz=r(-.36)*v.yz;v.xy=r(.1)*v.xy;}
+if(p.w<2.5){v.yz=r(-.36)*v.yz;v.xy=r(.1+uA)*v.xy;}
 float w=4.6/(4.6-v.z);float f=clamp(.62+v.z*.42,.16,1.25);if(p.w>2.5){w=1.;f=1.;}
 vec2 s=(uC+v.xy*uS*w)/uR*2.;gl_Position=vec4(s,0.,1.);gl_PointSize=max(1.,z*uS*.0125*w*(p.w>2.5?.8:1.))*uD;vC=vec4(c,a*f);}`;
 const FS=`precision mediump float;varying vec4 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.0,d);a=a*a*vC.a;gl_FragColor=vec4(vC.rgb*a,a);}`;
@@ -55,7 +55,7 @@ function make(cv){
   b2=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b2);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW)}
  init();let lost=false;cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>{init();lost=false});
  return s=>{if(lost)return;const W=cv.width,H=cv.height;g.viewport(0,0,W,H);
-  const U=(u)=>{g.uniform2f(u.uR,W,H);g.uniform2f(u.uC,(s.x-.5)*W,(.5-s.y)*H);g.uniform1f(u.uS,s.size);g.uniform1f(u.uT,s.t%3600);g.uniform1f(u.uP,s.phase);g.uniform1f(u.uE,s.e);g.uniform1f(u.uB,s.boot);g.uniform1f(u.uK,s.spin);g.uniform4f(u.uM,s.swirl,s.lit,0,s.err);if(u.uD)g.uniform1f(u.uD,1)};
+  const U=(u)=>{g.uniform2f(u.uR,W,H);g.uniform2f(u.uC,(s.x-.5)*W,(.5-s.y)*H);g.uniform1f(u.uS,s.size);g.uniform1f(u.uT,s.t%3600);g.uniform1f(u.uP,s.phase);g.uniform1f(u.uE,s.e);g.uniform1f(u.uB,s.boot);g.uniform1f(u.uK,s.spin);g.uniform4f(u.uM,s.swirl,s.lit,0,s.err);if(u.uA)g.uniform1f(u.uA,s.turn||0);if(u.uD)g.uniform1f(u.uD,1)};
   g.disable(g.BLEND);g.useProgram(bg.o);U(bg.u);g.uniform4fv(bg.u.uW,s.waves);g.uniform1fv(bg.u.uF,s.bars);g.bindBuffer(g.ARRAY_BUFFER,b2);let l=g.getAttribLocation(bg.o,'p');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);g.drawArrays(g.TRIANGLES,0,3);g.disableVertexAttribArray(l);
   g.enable(g.BLEND);g.blendFunc(g.ONE,g.ONE);g.useProgram(pt.o);U(pt.u);g.bindBuffer(g.ARRAY_BUFFER,b1);const p=g.getAttribLocation(pt.o,'p'),q=g.getAttribLocation(pt.o,'q');g.enableVertexAttribArray(p);g.enableVertexAttribArray(q);g.vertexAttribPointer(p,4,g.FLOAT,false,32,0);g.vertexAttribPointer(q,4,g.FLOAT,false,32,16);g.drawArrays(g.POINTS,0,N);g.disableVertexAttribArray(p);g.disableVertexAttribArray(q)}}
 return{make}})();
